@@ -1469,6 +1469,8 @@
       margin-top: 8px;
       width: 100%;
     }
+    /* bloco vazio (sem botões) não ocupa espaço: o respiro de baixo fica igual ao de cima */
+    .row-btns:not(:has(button, a, input)) { display: none; }
 
     .row-btns-top {
       display: flex;
@@ -1506,6 +1508,13 @@
     .btn-chamar:active,
     .btn-obs:active { transform: scale(0.92); }
 
+    /* placa + botão de ordem (C/OC / S/OC) lado a lado */
+    .placa-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; margin: 2px 0 1px; }
+    .placa-linha .st-badge-placa { height: 17px; padding: 0 6px; font-size: 0.5rem; line-height: 1; border-radius: 9px; align-self: center; }
+    /* botão CHAMAR mais curto (mesma altura dos outros botões) */
+    .container-status .btn-chamar { padding: 0 6px; font-size: 0.52rem; letter-spacing: 0; gap: 3px !important; }
+    .container-status .btn-chamar svg { width: 10px; height: 10px; }
+    .container-status .btn-aguardar-nfe { padding: 0 6px; font-size: 0.5rem; letter-spacing: 0; }
     /* Cores individuais */
     .st-badge { color: white; opacity: 0.55; }
 
@@ -1987,18 +1996,26 @@
     .chamada-count { display: inline-block; background: var(--warn); color: white; font-size: 0.52rem; font-weight: 700; padding: 2px 7px; border-radius: 20px; margin-left: 4px; }
     .chamada-inline { font-size: 0.52rem; color: #92400e; background: var(--warn-light); border: 1px solid #fde68a; border-radius: 999px; padding: 1px 4px 1px 8px; margin-top: 5px; display: inline-block; white-space: nowrap; line-height: 1.6; }
     .chamada-inline-vazia { display: none; }
+    /* informação de chamada na coluna da direita: ocupa só a largura entre o início do CHAMAR e o fim do (X) */
+    .br-transp { display: none; }
+    .chamada-wrap { display: flex; justify-content: flex-end; position: relative; z-index: 3; }
+    .container-status .chamada-inline { flex: none; display: inline-block; width: auto; margin-top: 0; padding: 2px 4px 2px 6px; font-size: 0.56rem; letter-spacing: -0.35px; word-spacing: -1px; line-height: 1.3; white-space: nowrap; text-align: left; border-radius: 999px; color: var(--text-main); background: transparent; border: 1px solid var(--text-main); }
+    .container-status .chamada-inline svg { width: 9px; height: 9px; margin-right: 1px; vertical-align: -1px; }
+    .container-status .chamada-inline .btn-cancel-inline { margin-left: 3px; padding: 0 5px; font-size: 0.42rem; letter-spacing: 0.2px; }
+    .container-status .chamada-inline-vazia { display: none; }
     .btn-cancel-inline {
       margin-left: 5px;
       padding: 0 7px;
       font-family: inherit;
       font-size: 0.46rem;
-      font-weight: 800;
+      font-weight: 700;
       line-height: 1.7;
       text-transform: uppercase;
       letter-spacing: 0.4px;
-      color: #b91c1c;
-      background: rgba(220,38,38,0.10);
-      border: 1px solid rgba(220,38,38,0.45);
+      color: rgba(220,38,38,0.8);
+      background: transparent;
+      border: 1px solid var(--text-main);
+      opacity: 0.9;
       border-radius: 999px;
       cursor: pointer;
       vertical-align: middle;
@@ -2605,10 +2622,12 @@
 
   
     /* ===================== INFORMAR LOTES ===================== */
-    .btn-lotes { display: none; align-items: center; justify-content: center; gap: 4px; height: 26px; padding: 0 9px;
-      border-radius: 13px; border: 1.5px solid var(--accent); background: var(--accent-light); color: var(--accent);
-      font-family: inherit; font-size: 0.57rem; font-weight: 700; text-transform: uppercase; white-space: nowrap;
+    .btn-lotes { display: none; align-items: center; justify-content: center; gap: 4px; height: 18px; padding: 0; width: 0; min-width: 100%; box-sizing: border-box;
+      border-radius: 9px; border: 1.5px solid var(--text-main); background: transparent; color: var(--text-main);
+      font-family: inherit; font-size: 0.5rem; font-weight: 800; letter-spacing: 0.2px; text-transform: uppercase; white-space: nowrap;
       cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    /* coluna "CARREGANDO + Informar Lotes": o botão tem exatamente a largura do caminhão até o fim de CARREGANDO */
+    .carreg-col { display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px; }
     .btn-lotes:active { transform: scale(0.95); }
     /* Só aparece quando o veículo está CARREGANDO. Depois (AGUARDANDO NFE / SAÍDA) fica apagado e não deixa clicar. Antes (PÁTIO) não aparece.
        Funciona sozinho quando o status muda, pois lê o data-status da linha. */
@@ -2623,9 +2642,31 @@
        (a coluna da direita só tem o lápis de editar, então cede espaço) */
     /* Colunas continuam em 1/3 cada (transportadora/produto ficam onde sempre estiveram). A linha CHAMAR + ordem + LOTES
        é mais larga que a coluna da esquerda, então ela pode "invadir" o espaço vazio da coluna do meio, logo abaixo do texto. */
-    #tabDia col.c1, #tabNoite col.c1 { width: 33.333%; }
-    #tabDia col.c2, #tabNoite col.c2 { width: 33.333%; }
-    #tabDia col.c3, #tabNoite col.c3 { width: 33.334%; }
+    #tabDia col.c1, #tabNoite col.c1 { width: 35%; }
+    #tabDia col.c2, #tabNoite col.c2 { width: 27%; }
+    #tabDia col.c3, #tabNoite col.c3 { width: 38%; }
+    /* CELULAR: CHAMAR / AGUARD. NFE + editar + (X) sempre na mesma linha */
+    @media (max-width: 480px) {
+      #tabDia col.c1, #tabNoite col.c1 { width: 36%; }
+      #tabDia col.c2, #tabNoite col.c2 { width: 25%; }
+      #tabDia col.c3, #tabNoite col.c3 { width: 39%; }
+      /* transportadora: quebra depois da "/" e o segundo nome fica inteiro na linha de baixo (ex.: CARGILL/ + RODOVIVA) */
+      .br-transp { display: inline; }
+      .transp-linha { display: block; white-space: normal !important; word-break: normal !important; overflow-wrap: anywhere; line-height: 1.25 !important; }
+      /* bolha da chamada: a altura (margin-top) é calculada por _posChamada(): fica logo depois do fim do produto,
+         ou colada embaixo dos botões quando o produto é curto */
+      .container-status .chamada-inline { letter-spacing: -0.2px; }
+      /* placa + C/OC (S/OC) sempre na mesma linha */
+      .placa-linha { flex-wrap: nowrap; gap: 4px; }
+      .placa-linha > div { font-size: 0.92rem !important; letter-spacing: 0.5px !important; white-space: nowrap; }
+      .placa-linha .st-badge-placa { flex: none; padding: 0 5px; font-size: 0.46rem; white-space: nowrap; }
+      .container-status > div:first-child { flex-wrap: nowrap !important; gap: 3px !important; }
+      .container-status .btn-chamar svg { display: none; }
+      .container-status .btn-chamar,
+      .container-status .btn-aguardar-nfe { height: 24px; padding: 0 6px; font-size: 0.48rem; flex-shrink: 1; min-width: 0; white-space: nowrap; }
+      .container-status .btn-edit,
+      .container-status .btn-excluir-veiculo { height: 24px; min-width: 24px; width: 24px; padding: 0; flex-shrink: 0; }
+    }
     body.perm-lotes td.container-info { overflow: visible; }
     body.perm-lotes .row-btns { position: relative; z-index: 3; width: max-content; }
     body.perm-lotes .row-btns-top { gap: 3px; flex-wrap: nowrap; }
@@ -3740,11 +3781,13 @@
         }
         // Atualiza badge inline no card da lista
         const badgeEl = document.getElementById(`chamada-inline-${c.placa}`);
-        if (badgeEl) {
+        const _trCh = badgeEl ? badgeEl.closest('tr') : null;
+        if (badgeEl && !(_trCh && _trCh.dataset.statusCh && _trCh.dataset.statusCh !== 'PÁTIO')) {
           const h = historicoChamadas.find(h => h.placa === c.placa);
           if (h) {
             badgeEl.className = 'chamada-inline';
             badgeEl.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:3px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.36 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.81a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.92z"/></svg> <b>${h.count}x</b> chamado — última: ${h.ultimaHora}${_btnCancelInline(c.placa)}`;
+      _posChamada(badgeEl.closest('tr'));
           }
         }
       });
@@ -7622,6 +7665,33 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
   }
 
   /* ===================== ADD HISTÓRICO ===================== */
+  // Posiciona a bolha de chamada: logo depois do fim do texto da coluna do meio (produto), nunca por cima dele.
+  // Produto curto => fica colada embaixo dos botões (margem 0).
+  function _posChamada(tr) {
+    try {
+      if (!tr) return;
+      const b = tr.querySelector('.chamada-inline:not(.chamada-inline-vazia)');
+      if (!b) return;
+      const meio = tr.querySelector('.td-meio');
+      if (!meio || !meio.lastElementChild || meio.offsetHeight === 0) return; // aba escondida: recalcula quando aparecer
+      b.style.marginTop = '0px';
+      const fim  = meio.lastElementChild.getBoundingClientRect().bottom;
+      const topo = b.getBoundingClientRect().top;
+      b.style.marginTop = Math.max(0, Math.round(fim - topo + 3)) + 'px';
+    } catch (e) {}
+  }
+  function _posChamadaTodas() {
+    document.querySelectorAll('.chamada-inline:not(.chamada-inline-vazia)').forEach(b => _posChamada(b.closest('tr')));
+  }
+  (function () {
+    let _t = null;
+    const agendar = () => { clearTimeout(_t); _t = setTimeout(_posChamadaTodas, 60); };
+    window.addEventListener('resize', agendar);
+    window.addEventListener('orientationchange', agendar);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(agendar);
+    if (window.ResizeObserver) new ResizeObserver(agendar).observe(document.body); // troca de aba / lista renderizada
+  })();
+
   const BTN_LOTES_HTML = `<button class="btn-lotes" onclick="abrirLotesEl(this)"><span class="btn-lotes-txt">Informar Lotes</span></button>`;
   // "Informar Lotes" só existe para ALGODÃO EM PLUMA — os demais produtos seguem normais, sem o botão
   function _ehProdutoPluma(produto) {
@@ -7641,6 +7711,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     if (d.status === 'CARREGANDO')    tr.classList.add('status-carregando');
     if (d.status === 'A DESCARREGAR') tr.classList.add('status-descarregando');
     if (d.status === 'AGUARDANDO NFE') tr.classList.add('status-aguardando-nfe');
+    tr.dataset.statusCh       = d.status || '';
     tr.dataset.busca          = `${d.placa} ${d.motorista||''} ${d.transportadora||''} ${d.produto||''}`.toUpperCase();
     tr.dataset.placa          = d.placa          || '';
     tr.dataset.motorista      = d.motorista       || '';
@@ -7661,6 +7732,18 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     tr.dataset.ordrank        = (d._ordRank !== undefined) ? d._ordRank : '';
 
     let chamadaInfo = historicoChamadas.find(c => c.placa === d.placa);
+    // CARREGANDO em diante = a chamada acabou: apaga todo resíduo (contagem local, badge e Firestore).
+    // Se o veículo sair e voltar, a chamada será uma nova, do zero.
+    if (d.status !== 'PÁTIO') {
+      if (chamadaInfo || (window.__chamadasAtivas && window.__chamadasAtivas.has(d.placa))) {
+        window.__limpandoChamadaPlaca = window.__limpandoChamadaPlaca || new Set();
+        if (!window.__limpandoChamadaPlaca.has(d.placa)) {
+          window.__limpandoChamadaPlaca.add(d.placa);
+          Promise.resolve(_limparChamadasDaPlaca(d.placa)).finally(() => setTimeout(() => window.__limpandoChamadaPlaca.delete(d.placa), 4000));
+        }
+      }
+      chamadaInfo = undefined;
+    }
     // Chamada de OUTRA entrada dessa placa (ex.: chamou de manhã, saiu, voltou à tarde): não vale
     if (chamadaInfo && chamadaInfo.entrada && d.dataEntrada && String(chamadaInfo.entrada) !== String(d.dataEntrada)) {
       if (_STATUS_ATIVOS_CH.includes(d.status)) historicoChamadas = historicoChamadas.filter(h => h !== chamadaInfo); // registro ativo = ciclo atual: some a contagem velha
@@ -7670,35 +7753,32 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
       ? `<div class="chamada-inline" id="chamada-inline-${d.placa}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:3px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.36 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.81a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.92z"/></svg> <b>${chamadaInfo.count}x</b> chamado — última: ${chamadaInfo.ultimaHora}${_btnCancelInline(d.placa)}</div>`
       : `<div class="chamada-inline chamada-inline-vazia" id="chamada-inline-${d.placa}"></div>`;
 
+    const _mostraAguardNfeLinha1 = tipo==='ENTRADA' && d.status==='CARREGANDO' && (perfilAtual === 'balanca' || perfilAtual === 'admin' || (() => { try { const p = _carregarPerfisCustom()[perfilAtual]; return p && p.permissoes && p.permissoes.gerenciar_perfis; } catch(e){return false;} })());
+    const _ehPatioBtns = tipo==='ENTRADA' && !['A DESCARREGAR','CARREGANDO','AGUARDANDO NFE'].includes(d.status);
     tr.innerHTML = `
       <td class="container-info" style="vertical-align:top;padding-top:12px;padding-bottom:12px;">
         <span class="data-hora-canto" style="display:block;margin-bottom:3px;">${d.seqGeral ? `N°${String(d.seqGeral).padStart(2,'0')} <span style="opacity:0.45;">|</span> ` : ''}${dStr} ${hStr}</span>
-        <div style="font-size:1rem;font-weight:700;color:var(--text-main);font-family:'JetBrains Mono',monospace;letter-spacing:1px;margin:2px 0 1px;">${d.placa}</div>
+        <div class="placa-linha"><div style="font-size:1rem;font-weight:700;color:var(--text-main);font-family:'JetBrains Mono',monospace;letter-spacing:1px;">${d.placa}</div>${_ehPatioBtns ? `<button class="st-badge st-badge-placa" style="background:${d.ordem==='SIM'?'var(--success)':'var(--danger)'}" onclick="toggleOrdem(this,'${d.placa}')">${d.ordem==='SIM'?'C/OC':'S/OC'}</button>` : ''}</div>
         <div class="detalhe-linha"><b>MOT:</b> ${d.motorista||'---'}</div>
         ${tempoBadge}
         ${tipo==='ENTRADA' ? `
           <div class="row-btns">
             ${d.status === 'A DESCARREGAR' ? `
               <button class="btn-registrar-saida" onclick="registrarSaidaDescarga(this,'${d.placa}')">⬇ Registrar Saída</button>
-            ` : d.status === 'CARREGANDO' || d.status === 'AGUARDANDO NFE' ? ((d.status === 'CARREGANDO' && _ehProdutoPluma(d.produto)) ? `<div class="row-btns-top">${BTN_LOTES_HTML}</div>` : '') : `
-              <div class="row-btns-top">
-                ${perfilAtual === 'portaria' ? '' : `<button class="btn-chamar" onclick="chamarVeiculoEl(this)" style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.36 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.81a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.92z"/></svg>Chamar</button>`}
-                <button class="st-badge" style="background:${d.ordem==='SIM'?'var(--success)':'var(--danger)'}" onclick="toggleOrdem(this,'${d.placa}')">${d.ordem==='SIM'?'C/OC':'S/OC'}</button>
-                ${_ehProdutoPluma(d.produto) ? BTN_LOTES_HTML : ''}
-              </div>
-            `}
+            ` : d.status === 'CARREGANDO' || d.status === 'AGUARDANDO NFE' ? '' : ''}
           </div>
 ` : ''}
-        ${chamadaBadge}
       </td>
-      <td style="width:22%;text-align:center;vertical-align:top;padding:10px 4px;overflow:hidden;">
-        <div class="detalhe-linha" style="white-space:normal;word-break:break-word;line-height:1.3;">${d.transportadora||'---'}</div>
+      <td class="td-meio" style="width:22%;text-align:center;vertical-align:top;padding:10px 4px;overflow:visible;">
+        <div class="detalhe-linha transp-linha" style="white-space:normal;word-break:break-word;line-height:1.3;">${String(d.transportadora||'---').replace(/\//g,'/<br class="br-transp">')}</div>
         <div class="detalhe-linha" style="white-space:normal;word-break:break-word;line-height:1.3;"><b>${d.produto||(d.nfe?'NFE: '+d.nfe:'---')}</b>${(d.produto && d.seqProduto) ? ` <span style="color:var(--accent);font-weight:700;white-space:nowrap;">#${d.seqProduto}</span>` : ''}</div>
       </td>
       <td class="container-status" style="vertical-align:top;padding-top:12px;padding-bottom:12px;">
 
         <!-- LINHA 1: botão editar + excluir (lado a lado) -->
-        <div style="display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:4px;margin-bottom:6px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;margin-bottom:6px;">
+          ${_mostraAguardNfeLinha1 ? `<button class="btn-aguardar-nfe" onclick="registrarAguardarNfeEl(this)">Aguard. NFE</button>` : ''}
+          ${(_ehPatioBtns && perfilAtual !== 'portaria') ? `<button class="btn-chamar" onclick="chamarVeiculoEl(this)" style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.36 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.81a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.92z"/></svg>Chamar</button>` : ''}
           ${tipo==='ENTRADA' ? `<button class="btn-edit" title="Editar" onclick="prepararEdicaoEl(this)" style="flex-shrink:0;">${EDIT_ICON_SVG}</button>` : ''}
           ${((perfilAtual === 'admin' || perfilAtual === 'balanca') && d.status !== 'SAÍDA' && d.status !== 'CONCLUIDO') ? `<button class="btn-excluir-veiculo" title="Excluir veículo" onclick="excluirVeiculoEl(this)">✕</button>` : ''}
         </div>
@@ -7707,9 +7787,10 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
         ${tipo==='ENTRADA' ? (() => {
           const _isBA = (perfilAtual === 'balanca' || perfilAtual === 'admin' || (() => { try { const p = _carregarPerfisCustom()[perfilAtual]; return p && p.permissoes && p.permissoes.gerenciar_perfis; } catch(e){return false;} })());
           if (d.status === 'CARREGANDO') {
-            return `<div style="text-align:right;margin-bottom:6px;">
-              <span style="color:#2563eb;font-weight:700;font-size:0.62rem;display:inline-flex;align-items:center;gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8l5 2v6h-5V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>CARREGANDO</span>
-              ${_isBA ? `<div style="margin-top:6px;text-align:right;"><button class="btn-aguardar-nfe" onclick="registrarAguardarNfeEl(this)">Aguard. NFE</button></div>` : ''}
+            return `<div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+              <div class="carreg-col">
+                <span style="color:#2563eb;font-weight:700;font-size:0.62rem;display:inline-flex;align-items:center;gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8l5 2v6h-5V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>CARREGANDO</span>${_ehProdutoPluma(d.produto) ? BTN_LOTES_HTML : ''}
+              </div>
             </div>`;
           }
           if (d.status === 'A DESCARREGAR') {
@@ -7745,10 +7826,11 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
             }
           </div>
         `}
-
+        <div class="chamada-wrap">${chamadaBadge}</div>
       </td>`;
 
     tbody.appendChild(tr);
+    requestAnimationFrame(() => _posChamada(tr));
 
     // Linha de observação: vem da planilha/Firebase e, se o Lucas já validou lotes, mostra a observação com os lotes
     if (tipo === 'ENTRADA') _montarObsRow(tr);
@@ -8723,6 +8805,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     if (badgeEl && chamadaAtual) {
       badgeEl.className = 'chamada-inline';
       badgeEl.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:3px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.36 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.81a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.92z"/></svg> <b>${chamadaAtual.count}x</b> chamado — última: ${chamadaAtual.ultimaHora}${_btnCancelInline(placa)}`;
+      _posChamada(badgeEl.closest('tr'));
     }
 
     // ── EXIBE IMEDIATAMENTE NO PAINEL PRINCIPAL ──────────────────────────────
