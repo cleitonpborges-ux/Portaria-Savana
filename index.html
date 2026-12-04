@@ -1318,7 +1318,13 @@
         font-size: 0.52rem;
       }
     }
-    .data-hora-canto { font-size: 0.58rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; font-family: 'JetBrains Mono', monospace; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .dh-wrap { container-type: inline-size; width: 100%; min-width: 0; }
+    /* Linha única, nunca quebra nem corta. Data e hora ficam no tamanho normal; quem
+       encolhe primeiro é o "N°28 |" (até um mínimo). Só se mesmo assim não couber
+       (coluna muito estreita) é que data/hora diminuem um pouco. */
+    .data-hora-canto { font-size: 0.52rem; font-size: min(0.58rem, calc((100cqw - 28px) / 10.2)); font-weight: 700; color: var(--text-muted); white-space: nowrap; line-height: 1.3; font-family: 'JetBrains Mono', monospace; min-width: 0; overflow: visible; text-overflow: clip; }
+    .data-hora-canto .dh-seq { font-size: clamp(0.4rem, calc((100cqw - 96px) / 4.2), 0.58rem); }
+    .data-hora-canto .dh-dt { white-space: nowrap; }
     .detalhe-linha { font-size: 0.65rem; color: var(--text-muted); line-height: 1.3; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .detalhe-linha b { color: var(--text-main); }
     .obs-linha { font-size: 0.6rem; color: var(--text-muted); font-style: italic; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -3762,7 +3768,7 @@
       chamadas.forEach(c => {
         let idx = historicoChamadas.findIndex(h => h.placa === c.placa);
         // contagem local de uma entrada anterior da mesma placa: descarta
-        if (idx >= 0 && c.entrada && historicoChamadas[idx].entrada && historicoChamadas[idx].entrada !== c.entrada) { historicoChamadas.splice(idx, 1); idx = -1; }
+        if (idx >= 0 && c.entrada && historicoChamadas[idx].entrada && _normEntrada(historicoChamadas[idx].entrada) !== _normEntrada(c.entrada)) { historicoChamadas.splice(idx, 1); idx = -1; }
         if (idx >= 0) {
           // Mantém o maior count entre local e remoto
           if ((c.count || 1) > historicoChamadas[idx].count) {
@@ -6253,6 +6259,8 @@
     // ── Mesma lógica do processarDados: número baseado no campo `chegada` da planilha ──
     // chegada > 0 → tem posição; chegada vazio/zero → script já limpou, sem número.
     // SAÍDA também mantém o número enquanto chegada > 0 (o Google Sheets remove da lista na limpeza)
+    // Os dados frescos da planilha ainda não têm rank: calcula igual à tela principal.
+    _calcularRankCronologico(dadosFrescos);
     const elegiveisRel = filaAtiva.filter(v => (v.chegada||0) > 0);
     // Mesma correção do processarDados: usa o rank cronológico estável (com
     // reserva no n° de chegada) em vez da data direto, pra a numeração do
@@ -6260,9 +6268,7 @@
     elegiveisRel.sort((a, b) => {
       const pa = (a.produto||'---'), pb = (b.produto||'---');
       if (pa !== pb) return pa.localeCompare(pb);
-      const ra = (a._ordRank !== undefined) ? a._ordRank : (a.chegada || 0);
-      const rb = (b._ordRank !== undefined) ? b._ordRank : (b.chegada || 0);
-      return ra - rb;
+      return (a._ordRank || 0) - (b._ordRank || 0);
     });
     const seqPorProdutoRel = {};
     let seqGeralRel = 0;
@@ -6310,7 +6316,7 @@
         if (a._seqProduto && b._seqProduto) return a._seqProduto - b._seqProduto;
         if (a._seqProduto) return -1;
         if (b._seqProduto) return 1;
-        return 0;
+        return _cmpCronologico(a, b);
       });
 
       lista.forEach((v) => {
@@ -6346,6 +6352,7 @@
       filaOutros.forEach(v => { const p = v.produto||'---'; if(!outrosGrupos[p]) outrosGrupos[p]=[]; outrosGrupos[p].push(v); });
       Object.entries(outrosGrupos).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([prod, lista]) => {
         outrosStr += `\n  *${prod}: ${String(lista.length).padStart(2,'0')}*\n`;
+        lista.sort(_cmpCronologico);
         lista.forEach(v => {
           const st = (v.status||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
           let sufixo = '';
@@ -6366,7 +6373,7 @@
     // ── Críticos +4h ──
     emPatio.forEach(v => {
       if (!v.chegadaTimestamp && v.dataEntrada) {
-        try { const p=v.dataEntrada.split(' '); const [d,m,a]=p[0].split('/'); const [h,mi]=p[1].split(':'); v.chegadaTimestamp=new Date(a,m-1,d,h,mi).getTime(); } catch(e) {}
+        try { const _t=_msDataEntrada(v); if (_t) v.chegadaTimestamp=_t; } catch(e) {}
       }
     });
     const criticos = emPatio.filter(v => v.chegadaTimestamp && (Date.now()-v.chegadaTimestamp) > 4*3600000);
@@ -6874,7 +6881,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
         .map(([p,q]) => `<span class="prod-pill" style="background:${_hexToRgba(_corDivAtual,0.15)};color:${_corDivAtual};border:1px solid ${_hexToRgba(_corDivAtual,0.4)};font-weight:800;">${q} ${p}</span>`).join('');
       document.getElementById('resumoDiversos').innerHTML = pillsDiv || '';
       // Detalhe: placa, motorista, hora de entrada/saída e NFe/observação, com status à direita
-      const sorted = [...veiculosDiversos].sort((a,b) => (a.produto||'').localeCompare(b.produto||''));
+      const sorted = [...veiculosDiversos].sort((a,b) => (a.produto||'').localeCompare(b.produto||'') || _cmpCronologico(a, b));
       let htmlDiv = '';
       window._diversosOrdenados = sorted;
       sorted.forEach((v, idxDiv) => {
@@ -7091,10 +7098,8 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     dados.forEach(r => {
       if (r.dataEntrada && !r.chegadaTimestamp) {
         try {
-          const parts = r.dataEntrada.split(' ');
-          const [d,m,a] = parts[0].split('/');
-          const [h,mi] = parts[1].split(':');
-          r.chegadaTimestamp = new Date(a,m-1,d,h,mi).getTime();
+          const _t = _msDataEntrada(r); // aceita ano de 2 ou 4 dígitos, ou sem ano
+          if (_t) { r.chegadaTimestamp = _t; r._tsDerivado = true; }
         } catch(e) {}
       }
       if (r.status === 'CONCLUIDO') { r._visivel = false; return; }
@@ -7240,8 +7245,17 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
   let _lotesUnsub = null;
   let _lotesCtx = null;          // veículo aberto no modal
 
+  // Identidade do registro ao nível de MINUTO (ddMMHHmm), igual para o formato
+  // antigo "03/12 20:58" e o novo "03/12/26 20:58:52". Assim chaves já gravadas
+  // (lotes, chamadas, exclusões) continuam valendo depois da mudança de formato.
+  function _normEntrada(str) {
+    const t = String(str || '').trim();
+    const m = t.match(/(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\s+(\d{1,2}):(\d{2})/);
+    if (m) return m[1].padStart(2, '0') + m[2].padStart(2, '0') + m[3].padStart(2, '0') + m[4];
+    return t.replace(/[^0-9]/g, '');
+  }
   function _chaveLote(placa, dataEntrada) {
-    return String(placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '') + '_' + String(dataEntrada || '').replace(/[^0-9]/g, '');
+    return String(placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '') + '_' + _normEntrada(dataEntrada);
   }
   function _textoLotes(lotes) {
     const total = lotes.reduce((t, l) => t + l.f, 0);
@@ -7702,10 +7716,20 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     const hStr = dataManual ? dataManual.split(" ")[1] : agora.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
     const dStr = dataManual ? dataManual.split(" ")[0] : agora.toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'});
     let hInt = dataManual ? parseInt(hStr.split(":")[0]) : agora.getHours();
+    // Horário para exibir: HH:MM normal + :SS menor. Os segundos vêm de dataEntrada
+    // (se tiver) ou, se não tiver, do chegadaTimestamp da planilha (mesmo minuto).
+    let hHtml = hStr;
+    try {
+      const [hh, mm, ss] = String(hStr).split(':');
+      let seg = ss;
+      if (seg === undefined && dataManual && d.chegadaTimestamp && !d._tsDerivado) {
+        const t = new Date(Number(d.chegadaTimestamp));
+        if (!isNaN(t) && t.getHours() === parseInt(hh) && t.getMinutes() === parseInt(mm)) seg = String(t.getSeconds()).padStart(2, '0');
+      }
+      if (seg !== undefined) hHtml = `${hh}:${mm}<span style="font-size:0.78em;opacity:0.8;">:${String(seg).slice(0, 2)}</span>`;
+    } catch (e) {}
     const tbody = document.querySelector("#tabDia tbody");
 
-    const tempo = tipo === 'ENTRADA' ? calcularTempo(d.chegadaTimestamp) : null;
-    const tempoBadge = tempo ? `<span class="tempo-badge ${tempo.classe}">⏱ ${tempo.texto}</span>` : '';
 
     const tr = document.createElement("tr");
     if (d.status === 'CARREGANDO')    tr.classList.add('status-carregando');
@@ -7745,7 +7769,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
       chamadaInfo = undefined;
     }
     // Chamada de OUTRA entrada dessa placa (ex.: chamou de manhã, saiu, voltou à tarde): não vale
-    if (chamadaInfo && chamadaInfo.entrada && d.dataEntrada && String(chamadaInfo.entrada) !== String(d.dataEntrada)) {
+    if (chamadaInfo && chamadaInfo.entrada && d.dataEntrada && _normEntrada(chamadaInfo.entrada) !== _normEntrada(d.dataEntrada)) {
       if (_STATUS_ATIVOS_CH.includes(d.status)) historicoChamadas = historicoChamadas.filter(h => h !== chamadaInfo); // registro ativo = ciclo atual: some a contagem velha
       chamadaInfo = undefined;
     }
@@ -7757,10 +7781,9 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     const _ehPatioBtns = tipo==='ENTRADA' && !['A DESCARREGAR','CARREGANDO','AGUARDANDO NFE'].includes(d.status);
     tr.innerHTML = `
       <td class="container-info" style="vertical-align:top;padding-top:12px;padding-bottom:12px;">
-        <span class="data-hora-canto" style="display:block;margin-bottom:3px;">${d.seqGeral ? `N°${String(d.seqGeral).padStart(2,'0')} <span style="opacity:0.45;">|</span> ` : ''}${dStr} ${hStr}</span>
+        <div class="dh-wrap" style="margin-bottom:3px;"><span class="data-hora-canto" style="display:block;">${d.seqGeral ? `<span class="dh-seq">N°${String(d.seqGeral).padStart(2,'0')} <span style="opacity:0.45;">|</span> </span>` : ''}<span class="dh-dt">${dStr} ${hHtml}</span></span></div>
         <div class="placa-linha"><div style="font-size:1rem;font-weight:700;color:var(--text-main);font-family:'JetBrains Mono',monospace;letter-spacing:1px;">${d.placa}</div>${_ehPatioBtns ? `<button class="st-badge st-badge-placa" style="background:${d.ordem==='SIM'?'var(--success)':'var(--danger)'}" onclick="toggleOrdem(this,'${d.placa}')">${d.ordem==='SIM'?'C/OC':'S/OC'}</button>` : ''}</div>
         <div class="detalhe-linha"><b>MOT:</b> ${d.motorista||'---'}</div>
-        ${tempoBadge}
         ${tipo==='ENTRADA' ? `
           <div class="row-btns">
             ${d.status === 'A DESCARREGAR' ? `
@@ -8128,11 +8151,36 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
   // informação confiável disponível: data de entrada → n° de chegada da
   // planilha → posição original na lista. Ter essa cadeia de reservas é o que
   // impede o empate geral que travava a ordenação.
+  // Converte "dd/mm/aaaa hh:mm" (o MESMO horário que aparece na tela) em ms.
+  function _msDataEntrada(r) {
+    try {
+      const p = String(r.dataEntrada || '').trim().split(/\s+/);
+      const [d, m, a] = p[0].split('/').map(Number);
+      const [h, mi, sg] = (p[1] || '0:0:0').split(':').map(Number);
+      const semAno = !Number.isFinite(a);
+      let ano = semAno ? new Date().getFullYear() : (a < 100 ? 2000 + a : a);
+      let t = new Date(ano, m - 1, d, h || 0, mi || 0, sg || 0).getTime();
+      // Sem ano: se cair no futuro (virada de ano), era do ano anterior.
+      if (semAno && t > Date.now() + 36 * 3600000) t = new Date(ano - 1, m - 1, d, h || 0, mi || 0, sg || 0).getTime();
+      return Number.isFinite(t) ? t : 0;
+    } catch (e) { return 0; }
+  }
+  // Chave única por registro => comparador transitivo (o anterior misturava
+  // critérios por par e podia dar resultado inconsistente no sort).
+  function _chaveCronologica(r) {
+    return _msDataEntrada(r) || Number(r.chegadaTimestamp) || 0;
+  }
+  // Normaliza o nome do produto (espaços/caixa) para agrupar sempre igual.
+  function _normProd(p) { return String(p || '').trim().replace(/\s+/g, ' ').toUpperCase(); }
+  // Chave cronológica de uma LINHA já desenhada: lê o mesmo horário exibido (data-data).
+  function _chaveCronologicaDaLinha(tr) {
+    return _msDataEntrada({ dataEntrada: tr.dataset.data }) || Number(tr.dataset.chegadats) || 0;
+  }
   function _cmpCronologico(a, b) {
-    const ta = a.chegadaTimestamp || 0, tb = b.chegadaTimestamp || 0;
-    if (ta && tb && ta !== tb) return ta - tb;
+    const ta = _chaveCronologica(a), tb = _chaveCronologica(b);
+    if (ta !== tb) return ta - tb;
     const ca = a.chegada || 0, cb = b.chegada || 0;
-    if (ca && cb && ca !== cb) return ca - cb;
+    if (ca !== cb) return ca - cb;
     return (a._idxOriginal || 0) - (b._idxOriginal || 0);
   }
 
@@ -8152,19 +8200,19 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     // topo"), pra o grupo inteiro acompanhar a direção escolhida.
     const chaveGrupo = {};
     lista.forEach(r => {
-      const p = (r.produto || '').toUpperCase();
+      const p = _normProd(r.produto);
       const k = r._ordRank || 0;
       if (!(p in chaveGrupo)) chaveGrupo[p] = k;
       else chaveGrupo[p] = _histOrdemDesc ? Math.max(chaveGrupo[p], k) : Math.min(chaveGrupo[p], k);
     });
-    const ordemSalva = _carregarOrdemProdutos();
+    const ordemSalva = _carregarOrdemProdutos().map(_normProd);
     const idxOrdemProduto = (nome) => {
       const i = ordemSalva.indexOf(nome);
       return i === -1 ? Infinity : i;
     };
     lista.sort((a, b) => {
-      const pa = (a.produto || '').toUpperCase();
-      const pb = (b.produto || '').toUpperCase();
+      const pa = _normProd(a.produto);
+      const pb = _normProd(b.produto);
       if (pa !== pb) {
         const ia = idxOrdemProduto(pa), ib = idxOrdemProduto(pb);
         if (ia !== Infinity || ib !== Infinity) return ia - ib;
@@ -8190,30 +8238,33 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     // rank gravado, cai pra posição atual dela na tabela — que já vem em ordem
     // cronológica crescente. Assim nunca acontece o empate geral que antes
     // fazia a reordenação não surtir efeito nenhum.
-    const rankDaLinha = (tr, posicaoAtual) => {
-      const r = parseInt(tr.dataset.ordrank);
-      return Number.isFinite(r) ? r : posicaoAtual;
-    };
-    pares.forEach((par, i) => { par.rank = rankDaLinha(par.tr, i); });
+    // FONTE ÚNICA DA VERDADE: o rank sai do horário de entrada que a própria
+    // linha mostra (data-data). Nunca de um valor guardado que possa divergir.
+    pares.forEach((par, i) => { par.key = _chaveCronologicaDaLinha(par.tr); par.i = i; });
+    [...pares].sort((x, y) =>
+      (x.key - y.key) ||
+      ((parseInt(x.tr.dataset.ordrank) || 0) - (parseInt(y.tr.dataset.ordrank) || 0)) ||
+      (x.i - y.i)
+    ).forEach((par, r) => { par.rank = r; });
 
     // Posição do GRUPO de cada produto (quando não há posição manual): rank do
     // registro mais antigo do grupo com "antigo no topo", ou do mais recente
     // com "recente no topo".
     const chaveGrupo = {};
     pares.forEach(({ tr, rank }) => {
-      const p = (tr.dataset.produto || '').toUpperCase();
+      const p = _normProd(tr.dataset.produto);
       if (!(p in chaveGrupo)) chaveGrupo[p] = rank;
       else chaveGrupo[p] = _histOrdemDesc ? Math.max(chaveGrupo[p], rank) : Math.min(chaveGrupo[p], rank);
     });
 
-    const ordemSalva = _carregarOrdemProdutos();
+    const ordemSalva = _carregarOrdemProdutos().map(_normProd);
     const idxOrdemProduto = (nome) => {
       const i = ordemSalva.indexOf(nome);
       return i === -1 ? Infinity : i;
     };
     pares.sort((a, b) => {
-      const pa = (a.tr.dataset.produto || '').toUpperCase();
-      const pb = (b.tr.dataset.produto || '').toUpperCase();
+      const pa = _normProd(a.tr.dataset.produto);
+      const pb = _normProd(b.tr.dataset.produto);
       if (pa !== pb) {
         const ia = idxOrdemProduto(pa), ib = idxOrdemProduto(pb);
         // Se pelo menos um dos dois produtos tem posição manual (arrastada),
@@ -8231,6 +8282,27 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
       if (obs) tbodyDia.appendChild(obs);
     });
     _atualizarTitulosProdutoHist();
+    _verificarOrdemHistorico();
+  }
+
+  // Autoverificação: depois de ordenar, confere que dentro de cada produto os
+  // horários exibidos estão realmente em sequência. Se algo estiver fora, avisa
+  // no console (e o próximo refresh reordena do zero) — nunca passa em branco.
+  function _verificarOrdemHistorico() {
+    try {
+      const ultimo = {};
+      let erros = 0;
+      document.querySelectorAll('#tabDia tbody tr[data-placa]:not(.obs-row-full)').forEach(tr => {
+        const p = _normProd(tr.dataset.produto), k = _chaveCronologicaDaLinha(tr);
+        if (!k) return;
+        if (p in ultimo) {
+          const fora = _histOrdemDesc ? (k > ultimo[p]) : (k < ultimo[p]);
+          if (fora) { erros++; console.warn('[ORDEM] fora de sequência:', tr.dataset.placa, tr.dataset.data); }
+        }
+        ultimo[p] = k;
+      });
+      return erros === 0;
+    } catch (e) { return true; }
   }
 
   /* ===================== TÍTULOS DE PRODUTO NO HISTÓRICO =====================
@@ -8249,7 +8321,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
       titulo.style.display = qtd ? '' : 'none';
     };
     Array.from(tbody.querySelectorAll('tr[data-placa]')).forEach(tr => {
-      const p = (tr.dataset.produto || '').toUpperCase();
+      const p = _normProd(tr.dataset.produto);
       if (titulo === null || p !== ultimo) {
         fechar();
         ultimo = p; qtd = 0;
@@ -8795,7 +8867,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
 
     let idx = historicoChamadas.findIndex(c => c.placa === placa);
     // chamada de uma entrada ANTERIOR da mesma placa: descarta e recomeça a contagem
-    if (idx >= 0 && _ciclo && historicoChamadas[idx].entrada && historicoChamadas[idx].entrada !== _ciclo) { historicoChamadas.splice(idx, 1); idx = -1; }
+    if (idx >= 0 && _ciclo && historicoChamadas[idx].entrada && _normEntrada(historicoChamadas[idx].entrada) !== _normEntrada(_ciclo)) { historicoChamadas.splice(idx, 1); idx = -1; }
     if (idx >= 0) { historicoChamadas[idx].count++; historicoChamadas[idx].ultimaHora = horaStr; if (!historicoChamadas[idx].entrada) historicoChamadas[idx].entrada = _ciclo; }
     else { historicoChamadas.unshift({ placa, motorista: motorista||'---', hora: horaStr, ultimaHora: horaStr, count: 1, entrada: _ciclo }); }
 
@@ -8850,7 +8922,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
       const listaAtual = snap.exists() ? (snap.data().lista || []) : [];
       let idxFirestore = listaAtual.findIndex(c => c.placa === placa);
       // sobrou chamada de uma entrada anterior dessa placa: remove e conta como chamada nova
-      if (idxFirestore >= 0 && _ciclo && listaAtual[idxFirestore].entrada && listaAtual[idxFirestore].entrada !== _ciclo) { listaAtual.splice(idxFirestore, 1); idxFirestore = -1; }
+      if (idxFirestore >= 0 && _ciclo && listaAtual[idxFirestore].entrada && _normEntrada(listaAtual[idxFirestore].entrada) !== _normEntrada(_ciclo)) { listaAtual.splice(idxFirestore, 1); idxFirestore = -1; }
       if (idxFirestore >= 0) {
         if (!listaAtual[idxFirestore].entrada) listaAtual[idxFirestore].entrada = _ciclo;
         // Já existe: incrementa o contador e atualiza a hora no Firestore
@@ -8984,6 +9056,11 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     setStatusEnt('validando', '🔍 Validando placa...');
     await new Promise(r => setTimeout(r, 300));
     setStatusEnt('enviando', '📡 Dados subindo...');
+
+    // Hora real da chegada = hora do toque em Salvar neste aparelho. O servidor usa
+    // esse carimbo (em vez da hora em que o envio chegar), então uma entrada salva
+    // offline e enviada depois continua na posição certa da lista.
+    if (!isEdit) d.horaApp = Date.now();
 
     const enviar = async () => {
       // Guarda o nome da transportadora localmente pra sugerir nas próximas
@@ -9151,7 +9228,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
   /* ===================== EXCLUIR VEÍCULO (admin) ===================== */
   const _EXCLUIDOS_KEY = 'veic_excluidos_v1';
   function _assinaturaVeiculo(r) {
-    return `${String(r.placa||'').toUpperCase().trim()}|${r.dataEntrada||''}|${r.seqGeral||''}`;
+    return `${String(r.placa||'').toUpperCase().trim()}|${_normEntrada(r.dataEntrada)}|${r.seqGeral||''}`;
   }
   function _lerExcluidos() {
     try {
@@ -9683,6 +9760,7 @@ PORTEIRO: ${ultimoPorteiro || 'Não informado'}
     document.querySelector('#tabNoite tbody').innerHTML = '';
     _ordenarDadosParaHistorico(veiculosPatio);
     veiculosPatio.forEach(r => addHist(r, 'ENTRADA', r.dataEntrada));
+    _reordenarLinhasHistorico();
     // Veículos aguardando NFe permanecem visíveis na lista (fundo branco) mas NÃO no card
     // Eles serão re-renderizados pelo próximo carregarEstado() com status AGUARDANDO NFE
 
