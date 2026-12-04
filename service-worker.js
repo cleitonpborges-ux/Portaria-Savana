@@ -1,4 +1,4 @@
-const CACHE_NAME = 'portaria-savana-v1.5';
+const CACHE_NAME = 'portaria-savana-v1.5.1';
 
 // Assets do app que devem funcionar offline
 const ASSETS = [
